@@ -32,6 +32,7 @@
     "class-validator": "^0.15.1",
     "ioredis": "^5.11.1",
     "pg": "^8.21.0",
+    "raw-body": "^3.0.2",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "swagger-ui-express": "^5.0.1",

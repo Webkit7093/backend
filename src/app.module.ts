@@ -1,8 +1,22 @@
+// package import
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
+
+// module import
 import { OrganizationsModule } from './features/organizations/organizations.module';
+import { GithubInstallationsModule } from './features/github-installations/github-installations.module';
+import { RepositoriesModule } from './features/repositories/repositories.module';
+import { PullRequestsModule } from './features/pull_requests/pull-request.module';
+import { SecurityScansModule } from './features/security_scans/security-scan.module';
+import { SecurityFindingsModule } from './features/security_findings/security-finding.module';
+import { AiAnalysisReportsModule } from './features/ai_analysis_reports/ai-analysis-report.module';
+import { PrCommentsModule } from './features/pr_comments/pr-comment.module';
+import { ScanJobsModule } from './features/scan_jobs/scan-job.module';
+
+// feature imports
+import { GithubWebhookModule } from './features/github-webhook/github-webhook.module';
 
 @Module({
   imports: [
@@ -11,6 +25,7 @@ import { OrganizationsModule } from './features/organizations/organizations.modu
       envFilePath: '.env',
     }),
 
+    // setup TypeOrmModule
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
@@ -26,6 +41,7 @@ import { OrganizationsModule } from './features/organizations/organizations.modu
       }),
     }),
 
+    // setup BullModule
     BullModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
@@ -36,7 +52,19 @@ import { OrganizationsModule } from './features/organizations/organizations.modu
       }),
     }),
 
+    // DB Module import and setup
     OrganizationsModule,
+    GithubInstallationsModule,
+    RepositoriesModule,
+    PullRequestsModule,
+    SecurityScansModule,
+    SecurityFindingsModule,
+    AiAnalysisReportsModule,
+    PrCommentsModule,
+    ScanJobsModule,
+
+    // features import and setup
+    GithubWebhookModule,
   ],
 })
-export class AppModule { }
+export class AppModule {}
