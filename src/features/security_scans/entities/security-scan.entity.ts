@@ -38,6 +38,18 @@ export class SecurityScanEntity {
   @Column({ name: 'error_message', type: 'text', nullable: true })
   errorMessage?: string;
 
+  @Column({ name: 'commit_sha', type: 'varchar', length: 100, nullable: true })
+  commitSha?: string;
+
+  @Column({ name: 'is_latest', type: 'boolean', default: true })
+  isLatest: boolean;
+
+  @Column({ name: 'scan_mode', type: 'varchar', length: 50, default: 'detect' })
+  scanMode: string;
+
+  @Column({ name: 'iteration_number', type: 'int', default: 1 })
+  iterationNumber: number;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

@@ -251,6 +251,7 @@ export class GithubWebhookService {
     const repoPayload = payload.repository;
     const prPayload = payload.pull_request;
     const installationId = payload.installation?.id?.toString();
+    const commitSha = prPayload.head?.sha;
 
     const repository = await this.repositoryRepository.findOne({
       where: {
@@ -287,6 +288,9 @@ export class GithubWebhookService {
         baseBranch: prPayload.base?.ref,
         headBranch: prPayload.head?.ref,
         htmlUrl: prPayload.html_url,
+        lastCommitSha: commitSha,
+        scanCount: 1,
+        lastScanStatus: 'pending',
         lastScannedAt: new Date(),
       });
     } else {
@@ -296,15 +300,32 @@ export class GithubWebhookService {
       pullRequest.baseBranch = prPayload.base?.ref;
       pullRequest.headBranch = prPayload.head?.ref;
       pullRequest.htmlUrl = prPayload.html_url;
+      pullRequest.lastCommitSha = commitSha;
+      pullRequest.scanCount = (pullRequest.scanCount || 0) + 1;
+      pullRequest.lastScanStatus = 'pending';
       pullRequest.lastScannedAt = new Date();
     }
 
     pullRequest = await this.pullRequestRepository.save(pullRequest);
 
+    await this.securityScanRepository.update(
+      {
+        pullRequest: { id: pullRequest.id },
+        isLatest: true,
+      },
+      {
+        isLatest: false,
+      },
+    );
+
     const securityScan = await this.securityScanRepository.save({
       pullRequest,
       status: 'pending',
       triggeredBy: `github_${payload.action}`,
+      commitSha,
+      isLatest: true,
+      scanMode: 'detect',
+      iterationNumber: 1,
     });
 
     const scanJob = await this.scanJobRepository.save({

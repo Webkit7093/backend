@@ -53,6 +53,15 @@ export class PullRequestEntity {
   @Column({ name: 'last_scanned_at', type: 'timestamp', nullable: true })
   lastScannedAt?: Date;
 
+  @Column({ name: 'last_commit_sha', type: 'varchar', length: 100, nullable: true })
+  lastCommitSha?: string;
+
+  @Column({ name: 'scan_count', type: 'int', default: 0 })
+  scanCount: number;
+
+  @Column({ name: 'last_scan_status', type: 'varchar', length: 50, nullable: true })
+  lastScanStatus?: string;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
