@@ -1,7 +1,11 @@
+// Packages
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 
+// DB Models
 import { OrganizationEntity } from '../../organizations/entities/organization.entity';
 import { GithubInstallationEntity } from '../../github-installations/entities/github-installation.entity';
 import { RepositoryEntity } from '../../repositories/entities/repository.entity';
@@ -35,6 +39,9 @@ export class GithubWebhookService {
 
     @InjectRepository(ScanJobEntity)
     private readonly scanJobRepository: Repository<ScanJobEntity>,
+
+    @InjectQueue('security-scan')
+    private readonly securityScanQueue: Queue,
   ) {}
 
   // async handleEvent(data: GithubWebhookEvent) {
@@ -318,6 +325,24 @@ export class GithubWebhookService {
           `https://github.com/${repoPayload.full_name}.git`,
       },
     });
+
+    const bullJob = await this.securityScanQueue.add(
+      'process-security-scan',
+      {
+        scanJobId: scanJob.id,
+        securityScanId: securityScan.id,
+      },
+      {
+        attempts: 3,
+        backoff: {
+          type: 'exponential',
+          delay: 5000,
+        },
+      },
+    );
+
+    scanJob.queueJobId = bullJob.id;
+    await this.scanJobRepository.save(scanJob);
 
     return {
       received: true,

@@ -17,6 +17,7 @@ import { ScanJobsModule } from './features/scan_jobs/scan-job.module';
 
 // feature imports
 import { GithubWebhookModule } from './features/github-webhook/github-webhook.module';
+import { SecurityScanWorkerModule } from './features/security-scan-worker/security-scan-worker.module';
 
 @Module({
   imports: [
@@ -65,6 +66,7 @@ import { GithubWebhookModule } from './features/github-webhook/github-webhook.mo
 
     // features import and setup
     GithubWebhookModule,
+    SecurityScanWorkerModule,
   ],
 })
 export class AppModule {}

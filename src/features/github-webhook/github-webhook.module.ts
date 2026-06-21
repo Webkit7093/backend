@@ -1,6 +1,7 @@
 // package import
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { BullModule } from '@nestjs/bullmq';
 
 // service, controller import
 import { GithubWebhookController } from './controllers/github-webhook.controller';
@@ -24,6 +25,10 @@ import { ScanJobEntity } from '../scan_jobs/entities/scan-job.entity';
       SecurityScanEntity,
       ScanJobEntity,
     ]),
+
+    BullModule.registerQueue({
+      name: 'security-scan',
+    }),
   ],
   controllers: [GithubWebhookController],
   providers: [GithubWebhookService],
