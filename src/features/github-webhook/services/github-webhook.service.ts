@@ -5,6 +5,9 @@ import { Repository } from 'typeorm';
 import { OrganizationEntity } from '../../organizations/entities/organization.entity';
 import { GithubInstallationEntity } from '../../github-installations/entities/github-installation.entity';
 import { RepositoryEntity } from '../../repositories/entities/repository.entity';
+import { PullRequestEntity } from 'src/features/pull_requests/entities/pull-request.entity';
+import { SecurityScanEntity } from 'src/features/security_scans/entities/security-scan.entity';
+import { ScanJobEntity } from 'src/features/scan_jobs/entities/scan-job.entity';
 
 interface GithubWebhookEvent {
   event: string;
@@ -23,6 +26,15 @@ export class GithubWebhookService {
 
     @InjectRepository(RepositoryEntity)
     private readonly repositoryRepository: Repository<RepositoryEntity>,
+
+    @InjectRepository(PullRequestEntity)
+    private readonly pullRequestRepository: Repository<PullRequestEntity>,
+
+    @InjectRepository(SecurityScanEntity)
+    private readonly securityScanRepository: Repository<SecurityScanEntity>,
+
+    @InjectRepository(ScanJobEntity)
+    private readonly scanJobRepository: Repository<ScanJobEntity>,
   ) {}
 
   // async handleEvent(data: GithubWebhookEvent) {
@@ -49,6 +61,15 @@ export class GithubWebhookService {
 
     if (event === 'installation_repositories') {
       return this.handleInstallationRepositoriesChanged(payload);
+    }
+
+    if (
+      event === 'pull_request' &&
+      ['opened', 'reopened', 'synchronize', 'ready_for_review'].includes(
+        payload.action,
+      )
+    ) {
+      return this.handlePullRequestEvent(payload);
     }
 
     return {
@@ -130,7 +151,8 @@ export class GithubWebhookService {
           defaultBranch: repo.default_branch || 'main',
           private: repo.private ?? false,
           htmlUrl: repo.html_url ?? `https://github.com/${repo.full_name}`,
-          cloneUrl: repo.clone_url ?? `https://github.com/${repo.full_name}.git`,
+          cloneUrl:
+            repo.clone_url ?? `https://github.com/${repo.full_name}.git`,
           organization,
           githubInstallation,
           isActive: true,
@@ -141,8 +163,10 @@ export class GithubWebhookService {
         repository.ownerLogin = account.login;
         repository.defaultBranch = repo.default_branch || 'main';
         repository.private = repo.private ?? false;
-        repository.htmlUrl = repo.html_url ?? `https://github.com/${repo.full_name}`;
-        repository.cloneUrl = repo.clone_url ?? `https://github.com/${repo.full_name}.git`;
+        repository.htmlUrl =
+          repo.html_url ?? `https://github.com/${repo.full_name}`;
+        repository.cloneUrl =
+          repo.clone_url ?? `https://github.com/${repo.full_name}.git`;
         repository.organization = organization;
         repository.githubInstallation = githubInstallation;
         repository.isActive = true;
@@ -190,7 +214,8 @@ export class GithubWebhookService {
           ownerLogin: githubInstallation.accountLogin,
           private: repo.private ?? false,
           htmlUrl: repo.html_url ?? `https://github.com/${repo.full_name}`,
-          cloneUrl: repo.clone_url ?? `https://github.com/${repo.full_name}.git`,
+          cloneUrl:
+            repo.clone_url ?? `https://github.com/${repo.full_name}.git`,
           defaultBranch: repo.default_branch || 'main',
           organization: githubInstallation.organization,
           githubInstallation,
@@ -212,6 +237,95 @@ export class GithubWebhookService {
       stored: true,
       added: addedRepos.length,
       removed: removedRepos.length,
+    };
+  }
+
+  private async handlePullRequestEvent(payload: any) {
+    const repoPayload = payload.repository;
+    const prPayload = payload.pull_request;
+    const installationId = payload.installation?.id?.toString();
+
+    const repository = await this.repositoryRepository.findOne({
+      where: {
+        githubRepositoryId: repoPayload.id.toString(),
+      },
+    });
+
+    if (!repository) {
+      return {
+        received: true,
+        stored: false,
+        message: 'Repository not found. Install/sync repositories first.',
+      };
+    }
+
+    let pullRequest = await this.pullRequestRepository.findOne({
+      where: {
+        repository: { id: repository.id },
+        prNumber: prPayload.number,
+      },
+      relations: {
+        repository: true,
+      },
+    });
+
+    if (!pullRequest) {
+      pullRequest = this.pullRequestRepository.create({
+        repository,
+        githubPrId: prPayload.id.toString(),
+        prNumber: prPayload.number,
+        title: prPayload.title,
+        state: prPayload.state,
+        authorLogin: prPayload.user?.login,
+        baseBranch: prPayload.base?.ref,
+        headBranch: prPayload.head?.ref,
+        htmlUrl: prPayload.html_url,
+        lastScannedAt: new Date(),
+      });
+    } else {
+      pullRequest.title = prPayload.title;
+      pullRequest.state = prPayload.state;
+      pullRequest.authorLogin = prPayload.user?.login;
+      pullRequest.baseBranch = prPayload.base?.ref;
+      pullRequest.headBranch = prPayload.head?.ref;
+      pullRequest.htmlUrl = prPayload.html_url;
+      pullRequest.lastScannedAt = new Date();
+    }
+
+    pullRequest = await this.pullRequestRepository.save(pullRequest);
+
+    const securityScan = await this.securityScanRepository.save({
+      pullRequest,
+      status: 'pending',
+      triggeredBy: `github_${payload.action}`,
+    });
+
+    const scanJob = await this.scanJobRepository.save({
+      securityScan,
+      jobType: 'security_scan',
+      status: 'pending',
+      payload: {
+        repositoryId: repository.id,
+        githubRepositoryId: repoPayload.id.toString(),
+        repositoryFullName: repoPayload.full_name,
+        installationId,
+        pullRequestId: pullRequest.id,
+        prNumber: prPayload.number,
+        baseBranch: prPayload.base?.ref,
+        headBranch: prPayload.head?.ref,
+        cloneUrl:
+          repoPayload.clone_url ??
+          `https://github.com/${repoPayload.full_name}.git`,
+      },
+    });
+
+    return {
+      received: true,
+      stored: true,
+      repository: repoPayload.full_name,
+      pullRequestNumber: prPayload.number,
+      securityScanId: securityScan.id,
+      scanJobId: scanJob.id,
     };
   }
 }

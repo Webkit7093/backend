@@ -10,6 +10,9 @@ import { GithubWebhookService } from './services/github-webhook.service';
 import { OrganizationEntity } from '../organizations/entities/organization.entity';
 import { GithubInstallationEntity } from '../github-installations/entities/github-installation.entity';
 import { RepositoryEntity } from '../repositories/entities/repository.entity';
+import { PullRequestEntity } from '../pull_requests/entities/pull-request.entity';
+import { SecurityScanEntity } from '../security_scans/entities/security-scan.entity';
+import { ScanJobEntity } from '../scan_jobs/entities/scan-job.entity';
 
 @Module({
   imports: [
@@ -17,6 +20,9 @@ import { RepositoryEntity } from '../repositories/entities/repository.entity';
       OrganizationEntity,
       GithubInstallationEntity,
       RepositoryEntity,
+      PullRequestEntity,
+      SecurityScanEntity,
+      ScanJobEntity,
     ]),
   ],
   controllers: [GithubWebhookController],
